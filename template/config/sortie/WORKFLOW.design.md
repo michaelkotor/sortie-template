@@ -5,16 +5,15 @@
 # nothing, implements nothing, and never starts work on its own — the analysis comes back
 # to you labelled `agent-review`, and chaining it into a plan is your call.
 #
-# This stage runs on Anthropic's Opus rather than the free model — thinking is the deliverable,
-# so it is told to read more and given long timeouts, and it bills real money. Planning also
-# runs on Claude Code; building and review run on OpenCode's free opencode/deepseek-v4-flash-free,
-# which needs no API key. Design needs a Claude Code sign-in on the machine running the stage
-# (see env.example), which for this stage is on PATH as `claude` in addition to `sortie`, `gh`,
-# and `opencode`. The cost caps below are the only thing between a runaway run and a real bill.
+# This stage runs on the same free OpenCode model (opencode/x-preview-f-free) as every other
+# stage, but thinking is the deliverable, so it is told to read more and given long timeouts.
+# Building and review run on it too; see WORKFLOW.build.md. It needs no API key or sign-in,
+# only `opencode` on PATH alongside `sortie` and `gh`. The cost caps below are the only
+# thing between a runaway run and a burned afternoon.
 #
-# The stages are separate files because Sortie's dispatch rules can override the agent kind
-# and the prompt template per rule, but not adapter config — so a per-stage model means a
-# per-stage process. Run it with scripts/sortie.sh, which sets $SORTIE_REPO from the git
+# The stages are separate files so each carries its own prompt, hooks, and timeouts — the
+# design track reads longer and must leave the tree alone, which is what its hooks enforce.
+# Run it with scripts/sortie.sh, which sets $SORTIE_REPO from the git
 # remote and gives the stage its own database, workspace root, and port.
 
 tracker:
@@ -76,8 +75,8 @@ hooks:
   timeout_ms: 120000
 
 agent:
-  kind: claude-code
-  command: claude
+  kind: opencode
+  command: opencode
   max_turns: 3                    # read widely, then write and post — more than planning's 1
   max_concurrent_agents: 1
   turn_timeout_ms: 3600000        # 1 h — thinking is the deliverable, so it is allowed to be expensive
@@ -87,9 +86,9 @@ agent:
   max_sessions: 10                # give up after ten failed runs, not retry forever
   max_retry_backoff_ms: 1800000   # 30 min cap — waits double per failed run, 10s → … → 160s → 320s → … → 30m
 
-claude-code:
-  dangerously_skip_permissions: true  # required headless; the workspace is disposable
-  model: opus                         # paid Anthropic model; needs a Claude Code sign-in
+opencode:
+  dangerously_skip_permissions: true
+  model: opencode/x-preview-f-free  # free OpenCode model; runs without a key
 ---
 
 The prompt for this stage is `config/sortie/prompts/design.md`. This body is the fallback

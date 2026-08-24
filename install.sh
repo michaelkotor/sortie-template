@@ -103,8 +103,8 @@ if [[ -e $TARGET/AGENTS.md ]]; then
 
 ## Automated issue workflow
 
-Labelled issues are handled by Sortie, running Claude Code for planning and design and
-OpenCode for building and review. How that works, which labels drive it, and what this
+Labelled issues are handled by Sortie, running every stage on OpenCode's free model.
+How that works, which labels drive it, and what this
 project never lets an agent decide alone: [`config/sortie/README.md`](config/sortie/README.md).
 POINTER
         printf '  appended a pointer to config/sortie/README.md in AGENTS.md\n'

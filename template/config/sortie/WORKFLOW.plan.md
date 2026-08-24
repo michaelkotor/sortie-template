@@ -1,7 +1,7 @@
 ---
-# Stage 1 of 3 — planning. Followed by WORKFLOW.build.md and WORKFLOW.review.md. Planning runs
-# on Claude Code (claude-opus-5) — the pass where judgement matters most. Building and review
-# run on OpenCode's free deepseek-v4-flash-free instead; see WORKFLOW.build.md.
+# Stage 1 of 3 — planning. Followed by WORKFLOW.build.md and WORKFLOW.review.md. Planning
+# runs on the same free OpenCode model (opencode/x-preview-f-free) as every other stage;
+# see WORKFLOW.build.md.
 #
 # Label an issue `agent-plan` and the agent reads it, works out how it fits the codebase,
 # and posts an implementation plan as a comment. It writes nothing and pushes nothing.
@@ -85,8 +85,8 @@ hooks:
   timeout_ms: 120000
 
 agent:
-  kind: claude-code
-  command: claude
+  kind: opencode
+  command: opencode
   max_turns: 1                    # read, plan, comment, stop
   max_concurrent_agents: 1
   turn_timeout_ms: 1800000        # 30 min
@@ -96,10 +96,9 @@ agent:
   max_sessions: 10                # give up after ten failed runs, not retry forever
   max_retry_backoff_ms: 1800000   # 30 min cap — waits double per failed run, 10s → … → 160s → 320s → … → 30m
 
-claude-code:
-  permission_mode: bypassPermissions  # required headless; the workspace is disposable
-  model: claude-sonnet-5              # planning is the part worth the better model
-  max_turns: 60                       # Claude Code's own internal turn budget
+opencode:
+  dangerously_skip_permissions: true
+  model: opencode/x-preview-f-free  # free OpenCode model; runs without a key
 ---
 
 The prompt for this stage is `config/sortie/prompts/plan.md`. This body is the fallback

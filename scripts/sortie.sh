@@ -19,13 +19,10 @@
 # SORTIE_AUTO_APPROVE_PLANS=off / SORTIE_AUTO_SKIP_REVIEW=off in config/sortie/.env to
 # disable them everywhere.
 #
-# The stages are four Sortie processes because Sortie has no per-dispatch-rule model
-# setting, and the stages are meant to be able to run different models. Plan and design run
-# on Claude Code (claude-opus-5) — the passes where judgement matters most. Building and
-# review run on opencode/deepseek-v4-flash-free, the free OpenCode Zen DeepSeek model,
-# since they are the volume stages and doing them for free is the point. They keep
-# separate databases, workspaces, and ports, and their label queries are disjoint, so none
-# can pick up another's issues.
+# The stages are four Sortie processes so they keep separate databases, workspaces, and
+# ports, and their label queries are disjoint, so none can pick up another's issues.
+# All four run on opencode/x-preview-f-free, OpenCode's free model: these are volume
+# stages and doing them for free is the point.
 
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 3
@@ -53,7 +50,7 @@ die() { printf 'sortie: %s\n' "$1" >&2; exit 1; }
 # --------------------------------------------------------------------------- environment
 #
 # Sortie's hooks only inherit SORTIE_*-prefixed variables, and the agent subprocess
-# (opencode or claude, depending on the stage) inherits whatever this process holds. So
+# (opencode, for every stage) inherits whatever this process holds. So
 # everything is exported here rather than handed to `sortie --env-file`, which feeds config
 # overrides only and not the agent's shell.
 
@@ -141,8 +138,7 @@ preflight() {
                                     # caller's variable of the same name
     require sortie 'curl -sSL https://get.sortie-ai.com/install.sh | sh'
     require gh     'brew install gh'
-    require claude 'https://claude.com/claude-code'   # plan, design
-    require opencode 'https://opencode.ai'             # build, review
+    require opencode 'https://opencode.ai'             # all stages
     for stage in "${STAGES[@]}"; do
         [[ -f $(workflow_for "$stage") ]] || die "missing $(workflow_for "$stage")"
     done

@@ -1,8 +1,7 @@
 ---
 # Stage 2 of 3 — building. Sits between WORKFLOW.plan.md and WORKFLOW.review.md. This is the
-# highest-volume stage, so it runs on OpenCode's free opencode/deepseek-v4-flash-free — no
-# key needed. Planning runs on Claude Code (claude-opus-5) instead; see WORKFLOW.plan.md.
-# Review runs on the same free model; see WORKFLOW.review.md.
+# highest-volume stage, so it runs on OpenCode's free opencode/x-preview-f-free — no key
+# needed, and so do all the other stages; see WORKFLOW.plan.md and WORKFLOW.review.md.
 #
 # Label an issue `plan-approved` — or let the planning stage self-approve one — and the
 # agent implements the plan it posted earlier, verifies it, pushes a branch, and opens a
@@ -100,7 +99,7 @@ agent:
 
 opencode:
   dangerously_skip_permissions: true
-  model: opencode/deepseek-v4-flash-free  # free OpenCode Zen model; runs without a key
+  model: opencode/x-preview-f-free  # free OpenCode model; runs without a key
 ---
 
 The prompt for this stage is `config/sortie/prompts/build.md`. This body is the fallback

@@ -3,7 +3,7 @@
 # stage judged that it needs reviewing at all — a trivial diff is sent straight to you
 # instead, and this stage never sees it.
 #
-# It runs on the same free model as the build stage it judges — opencode/deepseek-v4-flash-free,
+# It runs on the same free model as the build stage it judges — opencode/x-preview-f-free,
 # no key needed — so the reviewer is no stronger than the planner whose work it checks. The
 # gate is the verification and the diff read below, not the model.
 #
@@ -97,7 +97,7 @@ agent:
 
 opencode:
   dangerously_skip_permissions: true
-  model: opencode/deepseek-v4-flash-free  # same free model as the build stage it judges
+  model: opencode/x-preview-f-free  # same free model as the build stage it judges
 ---
 
 The prompt for this stage is `config/sortie/prompts/review.md`. This body is the fallback

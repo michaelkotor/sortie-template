@@ -32,7 +32,7 @@ open the files it points you at that are relevant to this ticket, including the 
 and read them before forming an opinion. If there is no `AGENTS.md`, fall back to
 `README.md` and the CI configuration.
 
-This stage runs on Opus and is allowed to think longer and read more than the others:
+This stage is allowed to think longer and read more than the others:
 thinking is the deliverable. Spend that on understanding the problem, not on length.
 
 ## Hard rules for this pass
