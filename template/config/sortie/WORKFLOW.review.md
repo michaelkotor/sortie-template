@@ -97,7 +97,7 @@ agent:
 
 opencode:
   dangerously_skip_permissions: true
-  model: opencode/deepseek-v4-flash-free  # same free model as the build stage it judges
+  model: opencode/x-preview-f-free  # same free model as the build stage it judges
 ---
 
 The prompt for this stage is `config/sortie/prompts/review.md`. This body is the fallback

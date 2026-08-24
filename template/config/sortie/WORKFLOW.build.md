@@ -100,7 +100,7 @@ agent:
 
 opencode:
   dangerously_skip_permissions: true
-  model: opencode/deepseek-v4-flash-free  # free OpenCode Zen model; runs without a key
+  model: opencode/x-preview-f-free  # free OpenCode Zen model; runs without a key
 ---
 
 The prompt for this stage is `config/sortie/prompts/build.md`. This body is the fallback
