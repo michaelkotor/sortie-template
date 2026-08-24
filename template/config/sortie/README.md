@@ -74,17 +74,44 @@ the installer), and restarts the stages. It never pulls onto a dirty tree or a n
 branch, and never restarts while an issue is mid-run — a restart would kill the agent
 working it. To stop auto-update, set `SORTIE_AUTO_UPDATE=off`.
 
+## Git provider
+
+The tracker is GitHub by default. Set `SORTIE_GIT_PROVIDER=gitlab` in `.env`, alongside a
+`SORTIE_GITLAB_TOKEN` (a personal access token with the `api` scope — `.env`'s comments say
+where to make one), and `scripts/sortie.sh` switches to the `*.gitlab.md` workflow and
+prompt files automatically: same eleven labels, same stages, `glab` and merge requests in
+place of `gh` and pull requests. `glab` needs to be on `PATH` for that; `gh` does not.
+
+The GitLab prompts are provider-specific files rather than a `gh`/`glab` branch inside the
+ones above — every one of the roughly fifty tracker calls across the four prompts has a
+different shape on GitLab, and a single file branching on all of them by hand at runtime
+would be unreadable for the agent to follow. That does mean the two sets can drift: a change
+to what a stage does has to land in both `prompts/<stage>.md` and `prompts/<stage>.gitlab.md`
+(and both `WORKFLOW.<stage>.md` and `WORKFLOW.<stage>.gitlab.md`, if it touches the tracker
+block or hooks) to apply to both providers.
+
+The GitLab side has not run against a real GitLab project — no such project was available to
+verify it against. `tracker.kind: gitlab`, the tracker's REST calls, and the `query_filter`
+shape are all confirmed against `sortie validate` and a `--dry-run` poll (which gets as far
+as a real, correctly-shaped `401` from gitlab.com against a placeholder token), but the exact
+`glab` command surface used in the prompts is this repo's best-effort reading of `glab`'s
+CLI, not something exercised end to end. Treat a GitLab install as needing a supervised first
+run — watch the first plan, build, and review each other complete once on a scratch project
+before trusting it unattended, the same way you would any other unverified integration.
+
 ## The files here
 
 ```
-WORKFLOW.plan.md    stage 1: plan, read-only, one turn
-WORKFLOW.build.md   stage 2: build, branches and pushes
-WORKFLOW.review.md  stage 3: review, verifies and judges the PR
-WORKFLOW.design.md  separate track: design analysis, read-only, runs on Opus
-prompts/*.md        what each stage is told
-AUTONOMY.md         what this project never lets an agent decide alone — yours to write
-env.example         the token, the switches, and where to get them
-.env                your copy of it. Never committed, never touched by the installer.
+WORKFLOW.plan.md            stage 1: plan, read-only, one turn
+WORKFLOW.build.md           stage 2: build, branches and pushes
+WORKFLOW.review.md          stage 3: review, verifies and judges the PR
+WORKFLOW.design.md          separate track: design analysis, read-only, runs on Opus
+WORKFLOW.*.gitlab.md        the same four stages, GitLab tracker — see "Git provider" above
+prompts/*.md                what each stage is told, GitHub / `gh`
+prompts/*.gitlab.md         what each stage is told, GitLab / `glab`
+AUTONOMY.md                 what this project never lets an agent decide alone — yours to write
+env.example                 the tokens, the switches, and where to get them
+.env                        your copy of it. Never committed, never touched by the installer.
 ```
 
 The prompts read `AGENTS.md` in the repository root for the project's constraints, layout,

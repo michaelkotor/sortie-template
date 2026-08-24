@@ -26,6 +26,11 @@
 # since they are the volume stages and doing them for free is the point. They keep
 # separate databases, workspaces, and ports, and their label queries are disjoint, so none
 # can pick up another's issues.
+#
+# The tracker is GitHub by default. Set SORTIE_GIT_PROVIDER=gitlab in config/sortie/.env to
+# run against GitLab issues instead — same eleven labels, `glab` in place of `gh`, and the
+# *.gitlab.md workflow and prompt files in place of the ones this comment describes. See
+# config/sortie/README.md.
 
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 3
@@ -44,7 +49,19 @@ BUILD_PORT=${SORTIE_BUILD_PORT:-7679}
 REVIEW_PORT=${SORTIE_REVIEW_PORT:-7680}
 DESIGN_PORT=${SORTIE_DESIGN_PORT:-7681}
 
-workflow_for() { printf 'config/sortie/WORKFLOW.%s.md' "$1"; }
+# GitLab gets its own workflow and prompt files per stage (WORKFLOW.<stage>.gitlab.md,
+# prompts/<stage>.gitlab.md) rather than a $VAR inside the shared ones: tracker.kind and
+# query_filter differ in shape, not just value, between the two trackers, and every `gh`
+# call in a prompt has a different `glab` shape too — see the design note in
+# config/sortie/README.md. GIT_PROVIDER is set by load_env; empty (not yet loaded) falls
+# back to github so preflight's own workflow-existence check still names the right file.
+workflow_for() {
+    if [[ ${GIT_PROVIDER:-github} == gitlab ]]; then
+        printf 'config/sortie/WORKFLOW.%s.gitlab.md' "$1"
+    else
+        printf 'config/sortie/WORKFLOW.%s.md' "$1"
+    fi
+}
 port_for()     { case $1 in plan) printf '%s' "$PLAN_PORT" ;; build) printf '%s' "$BUILD_PORT" ;; review) printf '%s' "$REVIEW_PORT" ;; design) printf '%s' "$DESIGN_PORT" ;; esac; }
 trigger_for()  { case $1 in plan) printf 'agent-plan' ;; build) printf 'plan-approved' ;; review) printf 'needs-code-review' ;; design) printf 'system-design' ;; esac; }
 
@@ -86,7 +103,18 @@ load_env() {
     AUTO_UPDATE_INTERVAL=${SORTIE_AUTO_UPDATE_INTERVAL:-300}
     [[ $AUTO_UPDATE_INTERVAL =~ ^[0-9]+$ ]] || AUTO_UPDATE_INTERVAL=300
 
-    [[ -n ${SORTIE_GITHUB_TOKEN:-} ]] || die "SORTIE_GITHUB_TOKEN is empty in $ENV_FILE"
+    # github (default) or gitlab. Everything below — which token is required, which CLI
+    # preflight checks for, which tracker.kind the *.gitlab.md workflows expect — branches
+    # on this one setting.
+    GIT_PROVIDER=${SORTIE_GIT_PROVIDER:-github}
+    [[ $GIT_PROVIDER == github || $GIT_PROVIDER == gitlab ]] \
+        || die "SORTIE_GIT_PROVIDER must be github or gitlab, got '$GIT_PROVIDER'"
+
+    if [[ $GIT_PROVIDER == gitlab ]]; then
+        [[ -n ${SORTIE_GITLAB_TOKEN:-} ]] || die "SORTIE_GITLAB_TOKEN is empty in $ENV_FILE"
+    else
+        [[ -n ${SORTIE_GITHUB_TOKEN:-} ]] || die "SORTIE_GITHUB_TOKEN is empty in $ENV_FILE"
+    fi
 
     # Where this project actually lives on disk. The agents work in clones of the remote,
     # so the hooks use this to carry over agent context you have not pushed yet — see the
@@ -97,10 +125,15 @@ load_env() {
     REPO=$(detect_repo) || exit 1
     [[ $REPO == */* ]] || die "SORTIE_REPO must be owner/repo, got '$REPO'"
     export SORTIE_REPO="$REPO"
-    export SORTIE_REPO_URL="${SORTIE_REPO_URL:-https://github.com/$REPO.git}"
-
-    # The agent posts its comment with `gh`, which reads GH_TOKEN.
-    export GH_TOKEN="$SORTIE_GITHUB_TOKEN"
+    if [[ $GIT_PROVIDER == gitlab ]]; then
+        export SORTIE_REPO_URL="${SORTIE_REPO_URL:-https://gitlab.com/$REPO.git}"
+        # The agent posts its comment with `glab`, which reads GITLAB_TOKEN.
+        export GITLAB_TOKEN="$SORTIE_GITLAB_TOKEN"
+    else
+        export SORTIE_REPO_URL="${SORTIE_REPO_URL:-https://github.com/$REPO.git}"
+        # The agent posts its comment with `gh`, which reads GH_TOKEN.
+        export GH_TOKEN="$SORTIE_GITHUB_TOKEN"
+    fi
 
     # State is keyed by repository, so several projects can run side by side.
     STATE_DIR="$HOME/.sortie/${REPO//\//-}"
@@ -140,13 +173,22 @@ preflight() {
                                     # an undeclared loop variable would clobber the
                                     # caller's variable of the same name
     require sortie 'curl -sSL https://get.sortie-ai.com/install.sh | sh'
-    require gh     'brew install gh'
     require claude 'https://claude.com/claude-code'   # plan, design
     require opencode 'https://opencode.ai'             # build, review
+
+    # load_env sets GIT_PROVIDER, which workflow_for() and the tracker CLI check below both
+    # need — it has to run before either, unlike the provider-independent requires above.
+    load_env
+
+    if [[ $GIT_PROVIDER == gitlab ]]; then
+        require glab 'brew install glab'
+    else
+        require gh 'brew install gh'
+    fi
+
     for stage in "${STAGES[@]}"; do
         [[ -f $(workflow_for "$stage") ]] || die "missing $(workflow_for "$stage")"
     done
-    load_env
 }
 
 # --------------------------------------------------------------------------- labels
@@ -177,7 +219,18 @@ ensure_labels() {
     )
     for spec in "${specs[@]}"; do
         IFS='|' read -r name color desc <<< "$spec"
-        if gh label create "$name" --repo "$REPO" --color "$color" --description "$desc" >/dev/null 2>&1; then
+        if [[ $GIT_PROVIDER == gitlab ]]; then
+            if glab label create "$name" --description "$desc" --color "#$color" >/dev/null 2>&1; then
+                printf '  created  %s\n' "$name"
+            # An exact REST lookup, not `glab label list`: list output is for humans and
+            # its shape is not a contract to grep, the same reason the GitHub branch below
+            # uses `gh api` instead of `gh label list --search`.
+            elif glab api "projects/:id/labels/$name" --silent >/dev/null 2>&1; then
+                [[ $verbose == verbose ]] && printf '  exists   %s\n' "$name"
+            else
+                die "could not create label '$name' in $REPO — the token needs the api scope"
+            fi
+        elif gh label create "$name" --repo "$REPO" --color "$color" --description "$desc" >/dev/null 2>&1; then
             printf '  created  %s\n' "$name"
         elif gh api "repos/$REPO/labels/$name" --silent >/dev/null 2>&1; then
             # An exact REST lookup rather than `gh label list --search`: label search is
@@ -303,8 +356,16 @@ run_all() {
 # loses nothing for it. Live open-issue list rather than search/issues, whose index lags
 # the repo and counts closed issues too. Prints nothing on failure; callers defer then.
 mid_run_count() {
-    gh issue list --repo "$REPO" --state open --json labels --limit 100 \
-        --jq '[.[] | select([.labels[].name] | any(. == "agent-planning" or . == "agent-building" or . == "agent-reviewing" or . == "agent-designing"))] | length' 2>/dev/null
+    if [[ $GIT_PROVIDER == gitlab ]]; then
+        # GitLab's issues API returns `labels` as an array of name strings by default (not
+        # `{name: ...}` objects the way GitHub's does), so the jq filter differs in shape,
+        # not just in which CLI fetches it.
+        glab api "projects/:id/issues?state=opened&per_page=100" \
+            --jq '[.[] | select(.labels | any(. == "agent-planning" or . == "agent-building" or . == "agent-reviewing" or . == "agent-designing"))] | length' 2>/dev/null
+    else
+        gh issue list --repo "$REPO" --state open --json labels --limit 100 \
+            --jq '[.[] | select([.labels[].name] | any(. == "agent-planning" or . == "agent-building" or . == "agent-reviewing" or . == "agent-designing"))] | length' 2>/dev/null
+    fi
 }
 
 # watch_upstream <stage-pid...>

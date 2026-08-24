@@ -25,8 +25,9 @@ substituted at copy time. See [README.md](README.md) for what the installed pipe
   — not `AGENTS.md.example`, not `install.sh`'s comments — re-explains how the three stages
   work; they point at it instead. A description duplicated in two files is one of them lying
   eventually.
-- **Bash only**, no new runtime dependency beyond `sortie`, `gh`, and `opencode`, which the
-  scripts already assume are on `PATH`.
+- **Bash only**, no new runtime dependency beyond `sortie`, `gh`, `opencode`, and — only for
+  a `SORTIE_GIT_PROVIDER=gitlab` install — `glab`, which the scripts already assume are on
+  `PATH`.
 
 ## Layout
 
@@ -34,8 +35,10 @@ substituted at copy time. See [README.md](README.md) for what the installed pipe
 | --- | --- |
 | `install.sh` | Copies `template/*` into a target repo. Read this first — it's the whole install logic. |
 | `template/AGENTS.md.example` | Skeleton `AGENTS.md` offered to a target repo that has none. |
-| `template/config/sortie/WORKFLOW.*.md` | The Sortie workflow definitions (plan, build, review, and the separate design track). |
-| `template/config/sortie/prompts/*.md` | What each stage is told. |
+| `template/config/sortie/WORKFLOW.*.md` | The Sortie workflow definitions (plan, build, review, and the separate design track), GitHub tracker. |
+| `template/config/sortie/WORKFLOW.*.gitlab.md` | The same four stages against a GitLab tracker — selected instead of the files above when `SORTIE_GIT_PROVIDER=gitlab`. |
+| `template/config/sortie/prompts/*.md` | What each stage is told, `gh` and pull requests. |
+| `template/config/sortie/prompts/*.gitlab.md` | The same four prompts, `glab` and merge requests. |
 | `template/config/sortie/README.md` | The one place the pipeline itself is documented — for whoever reads an installed repo. |
 | `template/config/sortie/AUTONOMY.md.example` | Skeleton for the autonomy decisions a target repo has to make once. |
 | `template/config/sortie/env.example` | Token and switches a target repo copies to `.env`. Must never carry a real value. |
@@ -48,6 +51,8 @@ bash -n install.sh
 bash -n template/scripts/sortie.sh
 shellcheck install.sh template/scripts/sortie.sh
 export SORTIE_GITHUB_TOKEN=placeholder
+export SORTIE_GITLAB_TOKEN=placeholder
+export SORTIE_REPO=owner/repo   # the gitlab tracker validates that this resolves; github does not
 for f in template/config/sortie/WORKFLOW.*.md; do
     sortie validate "$f" || exit 1
 done

@@ -2,7 +2,9 @@
 
 A four-stage GitHub issue → reviewed pull request setup for
 [Sortie](https://github.com/sortie-ai/sortie), driving Claude Code and OpenCode on your own
-machine. Drop it into any repository.
+machine. Drop it into any repository. GitLab issues and merge requests work too — set
+`SORTIE_GIT_PROVIDER=gitlab`; see
+[`config/sortie/README.md`](template/config/sortie/README.md#git-provider).
 
 ```bash
 ~/IdeaProjects/sortie-template/install.sh /path/to/your/repo

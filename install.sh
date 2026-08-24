@@ -1,11 +1,17 @@
 #!/bin/bash
 # install.sh - copy the Sortie four-stage setup into a project.
 #
-#   ./install.sh [target-repo] [--force] [--run]
+#   ./install.sh [target-repo] [--force] [--run] [--git-provider github|gitlab]
 #
 # Defaults to the current directory. Existing files are left alone unless --force is given,
 # so re-running this to pick up template changes is safe: it reports what it skipped and
 # you diff those yourself.
+#
+# --git-provider defaults to github. It only changes what this script prints at the end —
+# nothing under template/ is substituted at install time (see AGENTS.md), so a gitlab
+# install still needs SORTIE_GIT_PROVIDER=gitlab set by hand in config/sortie/.env, which is
+# never written by this script. The flag exists so the printed next-steps match the choice
+# instead of assuming GitHub.
 #
 # --run installs, creates the labels, and starts all four stages in one go, which is the
 # loop you want while iterating on the template. It implies --force: running means running
@@ -27,15 +33,26 @@ SRC="$(cd "$(dirname "$0")" && pwd)/template"
 TARGET=""
 FORCE=0
 RUN=0
+GIT_PROVIDER=github
 
-for arg in "$@"; do
+args=("$@")
+i=0
+while [[ $i -lt ${#args[@]} ]]; do
+    arg="${args[$i]}"
     case "$arg" in
         --force) FORCE=1 ;;
         --run)   RUN=1; FORCE=1 ;;
-        -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --git-provider)
+            i=$((i + 1))
+            GIT_PROVIDER="${args[$i]:-}"
+            [[ $GIT_PROVIDER == github || $GIT_PROVIDER == gitlab ]] \
+                || { printf 'install: --git-provider must be github or gitlab, got %s\n' "$GIT_PROVIDER" >&2; exit 1; }
+            ;;
+        -h|--help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         -*) printf 'install: unknown option %s\n' "$arg" >&2; exit 1 ;;
         *)  TARGET="$arg" ;;
     esac
+    i=$((i + 1))
 done
 
 TARGET="${TARGET:-$PWD}"
@@ -72,6 +89,20 @@ place config/sortie/prompts/plan.md    config/sortie/prompts/plan.md
 place config/sortie/prompts/build.md   config/sortie/prompts/build.md
 place config/sortie/prompts/review.md  config/sortie/prompts/review.md
 place config/sortie/prompts/design.md  config/sortie/prompts/design.md
+
+# GitLab counterparts of the eight files above — see config/sortie/README.md#git-provider.
+# Installed unconditionally, the same as the GitHub ones: --git-provider only changes what
+# this script prints below, not which files it copies, so switching SORTIE_GIT_PROVIDER
+# later needs no re-install.
+place config/sortie/WORKFLOW.plan.gitlab.md   config/sortie/WORKFLOW.plan.gitlab.md
+place config/sortie/WORKFLOW.build.gitlab.md  config/sortie/WORKFLOW.build.gitlab.md
+place config/sortie/WORKFLOW.review.gitlab.md config/sortie/WORKFLOW.review.gitlab.md
+place config/sortie/WORKFLOW.design.gitlab.md config/sortie/WORKFLOW.design.gitlab.md
+place config/sortie/prompts/plan.gitlab.md    config/sortie/prompts/plan.gitlab.md
+place config/sortie/prompts/build.gitlab.md   config/sortie/prompts/build.gitlab.md
+place config/sortie/prompts/review.gitlab.md  config/sortie/prompts/review.gitlab.md
+place config/sortie/prompts/design.gitlab.md  config/sortie/prompts/design.gitlab.md
+
 place config/sortie/env.example        config/sortie/env.example
 place config/sortie/README.md          config/sortie/README.md
 place scripts/sortie.sh                scripts/sortie.sh
@@ -160,6 +191,15 @@ if [[ -f $TARGET/config/sortie/.env ]]; then
     cat <<EOF
   1. Your config/sortie/.env is already there and was not touched. Compare it against
      env.example if you want the new autonomy switches — they default to on.
+EOF
+    if [[ $GIT_PROVIDER == gitlab ]]; then
+        printf '     Set SORTIE_GIT_PROVIDER=gitlab and SORTIE_GITLAB_TOKEN there too.\n'
+    fi
+elif [[ $GIT_PROVIDER == gitlab ]]; then
+    cat <<EOF
+  1. cp config/sortie/env.example config/sortie/.env
+     set SORTIE_GIT_PROVIDER=gitlab and paste in a GitLab personal access token with the
+     api scope — the file says where to make one.
 EOF
 else
     cat <<EOF
